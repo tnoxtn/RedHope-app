@@ -8,13 +8,9 @@ class AppPalette {
   final Color onPrimary;   
   final Color text;        
   final Color textMuted;   
-  final Color stroke;      
-  final Color accent;      
+  final Color stroke;         
   final Color icon;
-  final Color bgOff;
-  final Color newPrimary;
-  final Color newOnPrimary;
-  final Color secondary;
+
 
   const AppPalette({
     required this.bg,
@@ -23,29 +19,21 @@ class AppPalette {
     required this.text,
     required this.textMuted,
     required this.stroke,
-    required this.accent,
     required this.icon,
-    required this.bgOff,
-    required this.newPrimary,
-    required this.newOnPrimary,
-    required this.secondary,
+
 
   });
 
   /// LIGHT COOL
   factory AppPalette.light() => const AppPalette(
-        bg: Color.fromARGB(255, 0, 0, 0),
-        primary: Color.fromARGB(255, 58, 101, 255),
-        onPrimary: Color.fromARGB(255, 129, 203, 246),
-        text: Color.fromARGB(255, 254, 253, 255),
-        textMuted: Color.fromARGB(255, 171, 171, 171),
-        stroke: Color.fromARGB(168, 242, 242, 244),
-        accent: Color.fromARGB(255, 15, 0, 128),
-        icon: Color.fromARGB(255, 255, 255, 255),
-        bgOff: Color.fromARGB(255, 26, 21, 32),
-        newPrimary:Color.fromARGB(255, 255, 58, 58),
-        newOnPrimary:Color.fromARGB(255, 255, 140, 140),
-        secondary:Color.fromARGB(255, 26, 200, 16),
+        bg: Color.fromARGB(255, 250, 250, 250),
+        primary: Color.fromARGB(255, 255, 13, 13),
+        onPrimary: Color.fromARGB(255, 255, 134, 134),
+        text: Color.fromARGB(255, 0, 0, 0),
+        textMuted: Color.fromARGB(255, 48, 47, 47),
+        stroke: Color.fromARGB(255, 213, 213, 214),
+        icon: Color.fromARGB(255, 0, 0, 0),
+
       );
 
   
