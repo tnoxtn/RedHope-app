@@ -163,3 +163,6 @@ app.*.symbols
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
 >>>>>>> 849dbc2ade1c7331a7cbafce0effebfad366b6e2
+
+# Firebase config
+lib/firebase_options.dart
