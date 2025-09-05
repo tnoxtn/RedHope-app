@@ -12,7 +12,20 @@
           "package_name": "com.nirvana.redhope"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "370054699050-vbjmokdclvvdi4ss5pojl2iqmsdfi8o0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.nirvana.redhope",
+            "certificate_hash": "4a211e493396021f7837f5ca75db6946b201314c"
+          }
+        },
+        {
+          "client_id": "370054699050-aoj32njg69617ts48bfc40s7mfukgg5f.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyB3QgHRrUCyiz9_PGh2o1yPXwwpyAYv_B8"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "370054699050-aoj32njg69617ts48bfc40s7mfukgg5f.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "370054699050-ndg9hfos8ngog0hsktt8viua2h4d7ohv.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.nirvana.redhope"
+              }
+            }
+          ]
         }
       }
     }

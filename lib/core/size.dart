@@ -11,7 +11,9 @@ class S {
   factory S.of(BuildContext c) {
     final size = MediaQuery.of(c).size;
     final r = (size.width + size.height) / 2.0;
-    return S._(size.width, size.height, r);
+    // Use a smaller base for typography on smaller screens
+    final adjustedR = size.width < 400 ? r * 0.9 : r;
+    return S._(size.width, size.height, adjustedR);
   }
 
   // percent units
@@ -19,7 +21,7 @@ class S {
   double hp(double p) => h * p; // height percent (0..1)
 
   // scalable units
-  double pad(double factor) => r * factor;       // padding
-  double rad(double factor) => r * factor;       // radius
-  double sp(double factor)  => r * factor;       // font size
+  double pad(double factor) => r * factor; // padding
+  double rad(double factor) => r * factor; // radius
+  double sp(double factor) => r * factor;  // font size
 }

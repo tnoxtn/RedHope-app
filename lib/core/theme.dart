@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 
 /// Central color source (no hard-coded colors anywhere else).
-/// Add warm mode later by extending AppPalette.
 class AppPalette {
-  final Color bg;          
-  final Color primary;     
-  final Color onPrimary;   
-  final Color text;        
-  final Color textMuted;   
-  final Color stroke;         
+  final Color bg;
+  final Color primary;
+  final Color onPrimary;
+  final Color text;
+  final Color textMuted;
+  final Color stroke;
   final Color icon;
-
+  final Color textFieldBG;
 
   const AppPalette({
     required this.bg,
@@ -20,27 +19,23 @@ class AppPalette {
     required this.textMuted,
     required this.stroke,
     required this.icon,
-
-
+    required this.textFieldBG,
   });
 
-  /// LIGHT COOL
+  /// LIGHT COOL THEME
   factory AppPalette.light() => const AppPalette(
-        bg: Color.fromARGB(255, 250, 250, 250),
-        primary: Color.fromARGB(255, 255, 13, 13),
-        onPrimary: Color.fromARGB(255, 255, 134, 134),
-        text: Color.fromARGB(255, 0, 0, 0),
-        textMuted: Color.fromARGB(255, 48, 47, 47),
-        stroke: Color.fromARGB(255, 213, 213, 214),
-        icon: Color.fromARGB(255, 0, 0, 0),
-
+        bg: Color(0xFFFFFFFF),
+        primary: Color(0xFFE53935), // A strong red color
+        onPrimary: Color(0xFFFFFFFF),
+        text: Color(0xFF1A1A1A),
+        textMuted: Color(0xFF8A8A8A),
+        stroke: Color(0xFFE53935), // Red stroke for buttons
+        icon: Color(0xFF1A1A1A),
+        textFieldBG: Color.fromARGB(255, 255, 182, 182), // Light red/pinkish for text fields
       );
-
-  
 }
 
-/// Theme extension so we can read colors anywhere via:
-/// `context.appColors`.
+/// Theme extension so we can read colors anywhere via: `context.appColors`.
 class AppColors extends ThemeExtension<AppColors> {
   final AppPalette palette;
   const AppColors(this.palette);
