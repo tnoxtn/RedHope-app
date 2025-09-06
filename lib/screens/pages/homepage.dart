@@ -56,27 +56,34 @@ class _HomeScreenState extends State<HomeScreen> {
   backgroundColor: colors.bg,
   elevation: 0,
   automaticallyImplyLeading: false,
-  titleSpacing: s.wp(0.05), // match body horizontal padding
+  titleSpacing: s.wp(0.05), // left padding for title
   title: Text(
     'RedHope',
     style: TextStyle(
       color: colors.primary,
-      fontSize: s.sp(0.05),
+      fontSize: s.sp(0.058),
       fontWeight: FontWeight.w900,
       letterSpacing: 3,
       fontFamily: "DOTO",
     ),
   ),
   actions: [
-    Builder(
-      builder: (context) => IconButton(
-        icon: Icon(Icons.person_outline, color: colors.icon, size: s.sp(0.04)),
-        onPressed: () => Scaffold.of(context).openDrawer(),
+    Padding(
+      padding: EdgeInsets.only(right: s.wp(0.05)), // same as titleSpacing
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: colors.icon.withOpacity(0.1),
+        ),
+        child: IconButton(
+          icon: Icon(Icons.person, color: colors.icon, size: s.sp(0.04)),
+          onPressed: () => Scaffold.of(context).openDrawer(),
+        ),
       ),
     ),
-    SizedBox(width: s.wp(0.023)),
   ],
 ),
+
       drawer: DrawerMenu(userData: _userData),
       body: Padding(
         padding: EdgeInsets.symmetric(horizontal: s.wp(0.05)),
@@ -92,17 +99,17 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(
                 'Welcome\n$userName',
                 style: TextStyle(
-                  fontSize: s.sp(0.045),
+                  fontSize: s.sp(0.040),
                   color: colors.text,
                   fontFamily: "SGR",
-                  height: 1
+                  height: 1.2
                 ),
               ),
             SizedBox(height: s.hp(0.04)),
             _buildActionCard(
               s: s,
               colors: colors,
-              title: 'Request For Blood',
+              title: 'Request\nFor Blood',
               icon: Icons.bloodtype_rounded,
               isPrimary: true,
             ),
@@ -110,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildActionCard(
               s: s,
               colors: colors,
-              title: 'Donate Blood',
+              title: 'Donate\nBlood',
               icon: Icons.favorite_rounded,
               isPrimary: false,
             ),
@@ -139,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.circular(s.rad(0.04)),
         border: isPrimary ? null : Border.all(color: colors.stroke.withOpacity(0.2)),
         boxShadow: [
-           if(!isPrimary)
+          //  if(!isPrimary)
             BoxShadow(
               color: colors.text.withOpacity(0.05),
               blurRadius: 15,
@@ -153,8 +160,9 @@ class _HomeScreenState extends State<HomeScreen> {
           Text(
             title,
             style: TextStyle(
-              fontSize: s.sp(0.03),
+              fontSize: s.sp(0.045),
               fontFamily: "SGR",
+              height: 1.1,
               color: colors.text,
             ),
           ),

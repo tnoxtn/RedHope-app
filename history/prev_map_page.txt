@@ -1,0 +1,123 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:location/location.dart';
+import 'package:redhope/core/theme.dart';
+
+class MapPage extends StatefulWidget {
+  const MapPage({super.key});
+
+  @override
+  State<MapPage> createState() => _MapPageState();
+}
+
+class _MapPageState extends State<MapPage> {
+  LocationData? _currentLocation;
+  bool _isLoading = true;
+  String? _errorMessage;
+  // We keep the MapController for potential future use (e.g., a "re-center" button)
+  final MapController _mapController = MapController();
+
+  @override
+  void initState() {
+    super.initState();
+    _getCurrentLocation();
+  }
+
+  Future<void> _getCurrentLocation() async {
+    final location = Location();
+
+    try {
+      // 1. Check for service and permissions
+      bool serviceEnabled = await location.serviceEnabled();
+      if (!serviceEnabled) {
+        serviceEnabled = await location.requestService();
+        if (!serviceEnabled) {
+          throw Exception('Location services are disabled.');
+        }
+      }
+
+      PermissionStatus permissionGranted = await location.hasPermission();
+      if (permissionGranted == PermissionStatus.denied) {
+        permissionGranted = await location.requestPermission();
+        if (permissionGranted != PermissionStatus.granted) {
+          throw Exception('Location permissions are denied.');
+        }
+      }
+
+      // 2. Get the current location
+      final locationData = await location.getLocation();
+
+      if (mounted) {
+        // 3. Update the state. This will trigger a rebuild where the
+        //    FlutterMap widget is created for the first time with the correct location.
+        setState(() {
+          _currentLocation = locationData;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.toString().replaceFirst("Exception: ", "");
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+
+    return Scaffold(
+      body: _isLoading
+          ? Center(child: CircularProgressIndicator(color: colors.primary))
+          : _errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Text(
+                      'Error: $_errorMessage',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: colors.primary, fontSize: 16),
+                    ),
+                  ),
+                )
+              : FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    // This is the key change. When the map is built for the first time,
+                    // it will use the _currentLocation that was fetched in initState.
+                    // This removes the need to programmatically move the map on load.
+                    initialCenter: _currentLocation != null
+                        ? LatLng(_currentLocation!.latitude!, _currentLocation!.longitude!)
+                        : const LatLng(20.2961, 85.8245), // Fallback to a default location
+                    initialZoom: 15.0,
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.nirvana.redhope', // Use your app's package name
+                    ),
+                    if (_currentLocation != null)
+                      MarkerLayer(
+                        markers: [
+                          Marker(
+                            width: 80.0,
+                            height: 80.0,
+                            point: LatLng(_currentLocation!.latitude!, _currentLocation!.longitude!),
+                            child: Icon(
+                              Icons.my_location,
+                              color: colors.primary,
+                              size: 40.0,
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+    );
+  }
+}
+

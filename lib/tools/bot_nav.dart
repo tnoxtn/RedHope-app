@@ -95,8 +95,8 @@ class _BotNavState extends State<BotNav> {
       icon: Icon(iconData, size: s.sp(0.035)),
       activeIcon: Container(
         padding: EdgeInsets.symmetric(
-          horizontal: s.wp(0.05),
-          vertical: s.hp(0.01),
+          horizontal: s.wp(0.062),
+          vertical: s.hp(0.012),
         ),
         decoration: BoxDecoration(
           color: colors.primary.withOpacity(0.1),
