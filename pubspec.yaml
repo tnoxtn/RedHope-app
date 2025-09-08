@@ -41,7 +41,6 @@ dependencies:
   google_sign_in: ^6.2.1
   font_awesome_flutter: ^10.9.1
   flutter_map: ^8.2.1
-  location: ^8.0.1
   geolocator: ^14.0.2
 
 
@@ -57,6 +56,14 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   change_app_package_name: ^1.5.0
   flutter_launcher_icons: ^0.14.4
+
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/logo/icon.png"
+  adaptive_icon_foreground: "assets/logo/ic_launcher_foreground.png"
+  adaptive_icon_background: "assets/logo/ic_launcher_background.png"
+
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

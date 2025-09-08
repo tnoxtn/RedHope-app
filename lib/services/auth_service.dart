@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthService {
@@ -123,6 +124,59 @@ class AuthService {
       print("Error fetching user data: $e");
     }
     return null;
+  }
+
+
+  // Create a new blood request
+  Future<void> createBloodRequest({
+    required String patientName,
+    required String contactNumber,
+    required String bloodType,
+    required String bloodGroup,
+    required String units,
+    required DateTime requiredDate,
+    required Position position,
+    required bool isCritical,
+    required String notes,
+  }) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw Exception('You must be logged in to make a request.');
+    }
+
+    try {
+      // --- FIX ---
+      // Changed from .doc(docId).set(...) to .add(...)
+      // This lets Firestore automatically generate a unique ID for each request,
+      // preventing requests from overwriting each other.
+      await _firestore.collection('requests').add({
+        'userId': currentUser.uid,
+        'patientName': patientName,
+        'contactNumber': contactNumber,
+        'bloodType': bloodType,
+        'bloodGroup': bloodGroup,
+        'units': units,
+        'requiredDate': Timestamp.fromDate(requiredDate),
+        'latitude': position.latitude,
+        'longitude': position.longitude,
+        'isCritical': isCritical,
+        'notes': notes,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      throw Exception('Error creating request: $e');
+    }
+  }
+
+  // Fetch all blood requests from the 'requests' collection
+  Future<List<Map<String, dynamic>>> getAllBloodRequests() async {
+    try {
+      final snapshot = await _firestore.collection('requests').orderBy('createdAt', descending: true).get();
+      return snapshot.docs.map((doc) => doc.data()).toList();
+    } catch (e) {
+      print("Error fetching blood requests: $e");
+      return [];
+    }
   }
 }
 

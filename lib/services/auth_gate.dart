@@ -2,7 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:redhope/screens/extra/signinandup.dart';
 
-import 'package:redhope/tools/bot_nav.dart';
+import 'package:redhope/widgets/bot_nav.dart';
 
 
 

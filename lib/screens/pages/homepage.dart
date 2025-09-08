@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:redhope/core/size.dart';
 import 'package:redhope/core/theme.dart';
+import 'package:redhope/screens/pages/donate.dart';
+import 'package:redhope/screens/pages/request.dart';
 
 import 'package:redhope/services/auth_service.dart';
-import 'package:redhope/tools/drawer.dart';
+import 'package:redhope/tools/nav_helper.dart';
+import 'package:redhope/widgets/drawer.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -106,20 +109,30 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             SizedBox(height: s.hp(0.04)),
-            _buildActionCard(
-              s: s,
-              colors: colors,
-              title: 'Request\nFor Blood',
-              icon: Icons.bloodtype_rounded,
-              isPrimary: true,
+            GestureDetector(
+              onTap: (){
+                pushScreen(context, RequestPage());
+              },
+              child: _buildActionCard(
+                s: s,
+                colors: colors,
+                title: 'Request\nFor Blood',
+                icon: Icons.bloodtype_rounded,
+                isPrimary: true,
+              ),
             ),
             SizedBox(height: s.hp(0.025)),
-            _buildActionCard(
-              s: s,
-              colors: colors,
-              title: 'Donate\nBlood',
-              icon: Icons.favorite_rounded,
-              isPrimary: false,
+            GestureDetector(
+              onTap: () {
+                pushScreen(context, DonatePage());
+              },
+              child: _buildActionCard(
+                s: s,
+                colors: colors,
+                title: 'Donate\nBlood',
+                icon: Icons.favorite_rounded,
+                isPrimary: false,
+              ),
             ),
           ],
         ),

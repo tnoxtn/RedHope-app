@@ -10,6 +10,7 @@ class AppPalette {
   final Color stroke;
   final Color icon;
   final Color textFieldBG;
+  final Color off;
 
   const AppPalette({
     required this.bg,
@@ -20,6 +21,7 @@ class AppPalette {
     required this.stroke,
     required this.icon,
     required this.textFieldBG,
+    required this.off,
   });
 
   /// LIGHT COOL THEME
@@ -32,6 +34,7 @@ class AppPalette {
         stroke: Color(0xFFE53935), // Red stroke for buttons
         icon: Color(0xFF1A1A1A),
         textFieldBG: Color.fromARGB(255, 255, 182, 182), // Light red/pinkish for text fields
+        off: Color.fromARGB(255, 231, 231, 231)
       );
 }
 
