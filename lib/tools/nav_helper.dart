@@ -21,4 +21,14 @@ void pushScreen(BuildContext context, Widget page) {
       },
     ),
   );
+
+  // A simple helper function to handle page navigation with a standard animation.
+void pushScreen(BuildContext context, Widget page) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(builder: (context) => page),
+  );
+}
+
+
 }

@@ -4,7 +4,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:redhope/core/size.dart';
 import 'package:redhope/core/theme.dart';
+import 'package:redhope/screens/pages/details.dart';
 import 'package:redhope/services/auth_service.dart';
+import 'package:redhope/tools/nav_helper.dart';
 
 class DonatePage extends StatefulWidget {
   const DonatePage({super.key});
@@ -13,10 +15,13 @@ class DonatePage extends StatefulWidget {
   State<DonatePage> createState() => _DonatePageState();
 }
 
-class _DonatePageState extends State<DonatePage> with SingleTickerProviderStateMixin {
+class _DonatePageState extends State<DonatePage>
+    with SingleTickerProviderStateMixin {
   final AuthService _authService = AuthService();
+
   List<Map<String, dynamic>> _allRequests = [];
   List<Map<String, dynamic>> _filteredRequests = [];
+
   Position? _currentPosition;
   String? _currentUid;
 
@@ -46,6 +51,7 @@ class _DonatePageState extends State<DonatePage> with SingleTickerProviderStateM
       _isLoading = true;
       _errorMessage = null;
     });
+
     try {
       await _getCurrentLocation();
       if (_currentPosition != null) {
@@ -96,7 +102,11 @@ class _DonatePageState extends State<DonatePage> with SingleTickerProviderStateM
 
     List<Map<String, dynamic>> processed = requests.map((request) {
       if (request['latitude'] == null || request['longitude'] == null) {
-        return {...request, 'distanceInKm': double.infinity};
+        return {
+          ...request,
+          'distanceInKm': double.infinity,
+          'isMine': _currentUid != null && request['userId'] == _currentUid,
+        };
       }
 
       final requestLat = (request['latitude'] as num).toDouble();
@@ -109,7 +119,8 @@ class _DonatePageState extends State<DonatePage> with SingleTickerProviderStateM
         requestLng,
       );
 
-      double distanceInKm = (distanceInMeters / 1000.0) * _distanceCorrectionFactor;
+      double distanceInKm =
+          (distanceInMeters / 1000.0) * _distanceCorrectionFactor;
 
       return {
         ...request,
@@ -156,7 +167,10 @@ class _DonatePageState extends State<DonatePage> with SingleTickerProviderStateM
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
-        title: Text('Donate Blood', style: TextStyle(color: colors.text, fontFamily: "SGR")),
+        title: Text(
+          'Donate Blood',
+          style: TextStyle(color: colors.text, fontFamily: "SGR"),
+        ),
         centerTitle: true,
         backgroundColor: colors.bg,
         elevation: 0,
@@ -166,7 +180,8 @@ class _DonatePageState extends State<DonatePage> with SingleTickerProviderStateM
           labelColor: colors.primary,
           unselectedLabelColor: colors.textMuted,
           indicatorColor: colors.primary,
-          labelStyle: const TextStyle(fontFamily: "SGR", fontWeight: FontWeight.bold),
+          labelStyle: const TextStyle(
+              fontFamily: "SGR", fontWeight: FontWeight.bold),
           tabs: const [
             Tab(text: "Donate"),
             Tab(text: "Check Request"),
@@ -187,10 +202,10 @@ class _DonatePageState extends State<DonatePage> with SingleTickerProviderStateM
     List<Map<String, dynamic>> list = _filteredRequests;
 
     if (mode == "donate") {
-      // ✅ Exclude my requests in Donate tab
+      // Exclude my requests in Donate tab
       list = list.where((r) => r['isMine'] != true).toList();
     } else if (mode == "check") {
-      // ✅ Show only my requests
+      // Show only my requests
       list = list.where((r) => r['isMine'] == true).toList();
     }
 
@@ -221,11 +236,13 @@ class _DonatePageState extends State<DonatePage> with SingleTickerProviderStateM
                             mode == "check"
                                 ? 'You have not created any requests.'
                                 : 'No requests found within 20 km.',
-                            style: TextStyle(fontFamily: 'SGR', color: colors.textMuted),
+                            style: TextStyle(
+                                fontFamily: 'SGR', color: colors.textMuted),
                           ),
                         )
                       : ListView.builder(
-                          padding: EdgeInsets.symmetric(horizontal: s.wp(0.05)),
+                          padding:
+                              EdgeInsets.symmetric(horizontal: s.wp(0.05)),
                           itemCount: list.length,
                           itemBuilder: (context, index) {
                             final request = list[index];
@@ -250,9 +267,11 @@ class _DonatePageState extends State<DonatePage> with SingleTickerProviderStateM
     );
   }
 
-  Widget _buildRequestCard(Map<String, dynamic> request, S s, AppPalette colors) {
+  Widget _buildRequestCard(
+      Map<String, dynamic> request, S s, AppPalette colors) {
     final bool isCritical = request['isCritical'] ?? false;
     final requiredDate = (request['requiredDate'] as Timestamp).toDate();
+    final bool isMine = request['isMine'] ?? false;
 
     String distanceText = 'Location unavailable';
     final distanceInKm = request['distanceInKm'] as double?;
@@ -267,64 +286,76 @@ class _DonatePageState extends State<DonatePage> with SingleTickerProviderStateM
       }
     }
 
-    return Container(
-      margin: EdgeInsets.only(bottom: s.hp(0.02)),
-      padding: EdgeInsets.all(s.pad(0.025)),
-      decoration: BoxDecoration(
-        color: isCritical ? colors.textFieldBG : colors.off,
-        borderRadius: BorderRadius.circular(s.rad(0.04)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  request['patientName'] ?? 'N/A',
-                  style: TextStyle(
-                    fontFamily: 'SGR',
-                    fontWeight: FontWeight.bold,
-                    fontSize: s.sp(0.028),
-                    color: colors.text,
+    return GestureDetector(
+      onTap: () {
+        pushScreen(
+          context,
+          DetailsPage(
+            requestData: request,
+            currentUserPosition: _currentPosition!,
+            isMine: isMine,
+          ),
+        );
+      },
+      child: Container(
+        margin: EdgeInsets.only(bottom: s.hp(0.02)),
+        padding: EdgeInsets.all(s.pad(0.025)),
+        decoration: BoxDecoration(
+          color: isCritical ? colors.textFieldBG : colors.off,
+          borderRadius: BorderRadius.circular(s.rad(0.04)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    request['patientName'] ?? 'N/A',
+                    style: TextStyle(
+                      fontFamily: 'SGR',
+                      fontWeight: FontWeight.bold,
+                      fontSize: s.sp(0.028),
+                      color: colors.text,
+                    ),
                   ),
-                ),
-                SizedBox(height: s.hp(0.003)),
-                Text(
-                  '${request['units']} (${request['bloodType']})',
-                  style: TextStyle(
-                    fontFamily: 'SGR',
-                    fontSize: s.sp(0.023),
-                    color: colors.text,
+                  SizedBox(height: s.hp(0.003)),
+                  Text(
+                    '${request['units']} (${request['bloodType']})',
+                    style: TextStyle(
+                      fontFamily: 'SGR',
+                      fontSize: s.sp(0.023),
+                      color: colors.text,
+                    ),
                   ),
-                ),
-                SizedBox(height: s.hp(0.008)),
-                Text(
-                  distanceText,
-                  style: TextStyle(
-                    fontFamily: 'SGR',
-                    fontSize: s.sp(0.02),
-                    color: isCritical ? colors.text : colors.textMuted,
+                  SizedBox(height: s.hp(0.008)),
+                  Text(
+                    distanceText,
+                    style: TextStyle(
+                      fontFamily: 'SGR',
+                      fontSize: s.sp(0.02),
+                      color: isCritical ? colors.text : colors.textMuted,
+                    ),
                   ),
-                ),
-                SizedBox(height: s.hp(0.003)),
-                Text(
-                  'Required: ${DateFormat('dd MMM, yyyy').format(requiredDate)}',
-                  style: TextStyle(
-                    fontFamily: 'SGR',
-                    fontSize: s.sp(0.02),
-                    color: isCritical ? colors.text : colors.textMuted,
+                  SizedBox(height: s.hp(0.003)),
+                  Text(
+                    'Required: ${DateFormat('dd MMM, yyyy').format(requiredDate)}',
+                    style: TextStyle(
+                      fontFamily: 'SGR',
+                      fontSize: s.sp(0.02),
+                      color: isCritical ? colors.text : colors.textMuted,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Icon(
-            Icons.arrow_forward_ios,
-            color: colors.textMuted,
-            size: s.sp(0.025),
-          ),
-        ],
+            Icon(
+              Icons.arrow_forward_ios,
+              color: colors.textMuted,
+              size: s.sp(0.025),
+            ),
+          ],
+        ),
       ),
     );
   }
