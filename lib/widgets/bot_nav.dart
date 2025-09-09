@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:redhope/core/size.dart';
 import 'package:redhope/core/theme.dart';
+import 'package:redhope/screens/pages/history.dart';
 import 'package:redhope/screens/pages/homepage.dart';
 import 'package:redhope/screens/pages/mapscreen.dart';
 
@@ -16,6 +17,7 @@ class _BotNavState extends State<BotNav> {
 
   static const List<Widget> _pages = <Widget>[
     HomeScreen(),
+    HistoryPage(),
     MapPage(),
   ];
 
@@ -62,10 +64,18 @@ class _BotNavState extends State<BotNav> {
               _buildNavItem(
                 s: s,
                 colors: colors,
+                iconData: Icons.bookmark_border_rounded ,
+                activeIconData: Icons.bookmark,
+                label: 'History',
+                isSelected: _selectedIndex == 1,
+              ),
+              _buildNavItem(
+                s: s,
+                colors: colors,
                 iconData: Icons.location_on_outlined,
                 activeIconData: Icons.location_on,
                 label: 'Map',
-                isSelected: _selectedIndex == 1,
+                isSelected: _selectedIndex == 2,
               ),
             ],
             currentIndex: _selectedIndex,
@@ -95,7 +105,7 @@ class _BotNavState extends State<BotNav> {
       icon: Icon(iconData, size: s.sp(0.035)),
       activeIcon: Container(
         padding: EdgeInsets.symmetric(
-          horizontal: s.wp(0.062),
+          horizontal: s.wp(0.04),
           vertical: s.hp(0.012),
         ),
         decoration: BoxDecoration(

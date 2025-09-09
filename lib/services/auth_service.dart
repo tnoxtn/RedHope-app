@@ -28,6 +28,47 @@ class AuthService {
     }
   }
 
+ // --- FIXED: works without a custom database index ---
+Future<List<Map<String, dynamic>>> getHistoryRequests() async {
+  final currentUser = _auth.currentUser;
+  if (currentUser == null) return [];
+
+  try {
+    // 1. Fetch ALL of the current user's requests (no orderBy).
+    final snapshot = await _firestore
+        .collection('requests')
+        .where('userId', isEqualTo: currentUser.uid)
+        .get();
+
+    // 2. Filter for 'done' requests and sort locally by createdAt.
+    final docs = snapshot.docs
+        .where((doc) => doc.data()['done'] == true)
+        .map((doc) {
+          return {
+            'id': doc.id,
+            ...doc.data(),
+          };
+        })
+        .toList();
+
+    // 3. Sort by createdAt descending in Dart
+    docs.sort((a, b) {
+      final aTime = a['createdAt'];
+      final bTime = b['createdAt'];
+      if (aTime is Timestamp && bTime is Timestamp) {
+        return bTime.compareTo(aTime); // descending
+      }
+      return 0;
+    });
+
+    return docs;
+  } catch (e) {
+    print("Error fetching history requests: $e");
+    return [];
+  }
+}
+
+
   Future<void> acceptRequest(Map<String, dynamic> request, Position donorPosition) async {
     final currentUser = _auth.currentUser;
     final userData = await getUserData();
@@ -63,13 +104,11 @@ class AuthService {
         'acceptedAt': FieldValue.serverTimestamp(),
       });
 
-      // ---- MODIFICATION: Increment the accepted units counter ----
       transaction.update(requestRef, {'acceptedUnits': FieldValue.increment(1)});
 
       final requiredUnitsString = request['units'] as String;
       final requiredUnits = int.tryParse(requiredUnitsString.split(' ')[0]) ?? 0;
       
-      // Get current accepted units and add 1 for the new acceptance
       final currentAccepted = requestSnapshot.data()?['acceptedUnits'] ?? 0;
       final newCount = currentAccepted + 1;
 
@@ -90,7 +129,6 @@ class AuthService {
     await _firestore.runTransaction((transaction) async {
       transaction.delete(acceptanceRef);
       
-      // ---- MODIFICATION: Decrement the accepted units counter ----
       transaction.update(requestRef, {
         'done': false,
         'acceptedUnits': FieldValue.increment(-1),
@@ -236,7 +274,7 @@ class AuthService {
         'notes': notes,
         'createdAt': FieldValue.serverTimestamp(),
         'done': false,
-        'acceptedUnits': 0, // ---- MODIFICATION: Initialize the counter ----
+        'acceptedUnits': 0,
       });
     } catch (e) {
       throw Exception('Error creating request: $e');

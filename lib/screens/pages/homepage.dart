@@ -71,20 +71,23 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ),
   actions: [
-    Padding(
-      padding: EdgeInsets.only(right: s.wp(0.05)), // same as titleSpacing
-      child: Container(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: colors.icon.withOpacity(0.1),
-        ),
-        child: IconButton(
+  Padding(
+    padding: EdgeInsets.only(right: s.wp(0.05)),
+    child: Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: colors.icon.withOpacity(0.1),
+      ),
+      child: Builder(
+        builder: (context) => IconButton(
           icon: Icon(Icons.person, color: colors.icon, size: s.sp(0.04)),
           onPressed: () => Scaffold.of(context).openDrawer(),
         ),
       ),
     ),
-  ],
+  ),
+],
+
 ),
 
       drawer: DrawerMenu(userData: _userData),
