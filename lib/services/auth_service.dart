@@ -7,16 +7,18 @@ class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  // ... (existing methods: getCurrentUser, signInWithEmailPassword, etc.)
-  
-  // --- UPDATED to return document ID ---
   Future<List<Map<String, dynamic>>> getAllBloodRequests() async {
     try {
-      final snapshot = await _firestore.collection('requests').orderBy('createdAt', descending: true).get();
-      // Now also includes the unique ID of each request document
-      return snapshot.docs.map((doc) {
+      final snapshot = await _firestore
+          .collection('requests')
+          .orderBy('createdAt', descending: true)
+          .get();
+          
+      return snapshot.docs
+          .where((doc) => doc.data()['done'] != true)
+          .map((doc) {
         return {
-          'id': doc.id, // <-- Add the document ID here
+          'id': doc.id,
           ...doc.data(),
         };
       }).toList();
@@ -26,9 +28,6 @@ class AuthService {
     }
   }
 
-  // --- NEW METHODS for accepting requests ---
-
-  // Accepts a blood request
   Future<void> acceptRequest(Map<String, dynamic> request, Position donorPosition) async {
     final currentUser = _auth.currentUser;
     final userData = await getUserData();
@@ -41,30 +40,84 @@ class AuthService {
       throw Exception('Request ID is missing.');
     }
 
-    await _firestore.collection('accepted').doc(requestId).set({
-      'requestId': requestId,
-      'requesterId': request['userId'],
-      'donorId': currentUser.uid,
-      'donorName': userData['fullName'] ?? 'Anonymous Donor',
-      'donorPhone': userData['phone'] ?? '',
-      'donorLatitude': donorPosition.latitude,
-      'donorLongitude': donorPosition.longitude,
-      'acceptedAt': FieldValue.serverTimestamp(),
+    final requestRef = _firestore.collection('requests').doc(requestId);
+    final acceptanceRef = requestRef.collection('acceptances').doc(currentUser.uid);
+
+    await _firestore.runTransaction((transaction) async {
+      final requestSnapshot = await transaction.get(requestRef);
+      if (!requestSnapshot.exists) {
+        throw Exception("This request no longer exists.");
+      }
+      if (requestSnapshot.data()?['done'] == true) {
+        throw Exception("This request has already been fulfilled.");
+      }
+
+      transaction.set(acceptanceRef, {
+        'requestId': requestId,
+        'requesterId': request['userId'],
+        'donorId': currentUser.uid,
+        'donorName': userData['fullName'] ?? 'Anonymous Donor',
+        'donorPhone': userData['phone'] ?? '',
+        'donorLatitude': donorPosition.latitude,
+        'donorLongitude': donorPosition.longitude,
+        'acceptedAt': FieldValue.serverTimestamp(),
+      });
+
+      // ---- MODIFICATION: Increment the accepted units counter ----
+      transaction.update(requestRef, {'acceptedUnits': FieldValue.increment(1)});
+
+      final requiredUnitsString = request['units'] as String;
+      final requiredUnits = int.tryParse(requiredUnitsString.split(' ')[0]) ?? 0;
+      
+      // Get current accepted units and add 1 for the new acceptance
+      final currentAccepted = requestSnapshot.data()?['acceptedUnits'] ?? 0;
+      final newCount = currentAccepted + 1;
+
+      if (newCount >= requiredUnits) {
+        transaction.update(requestRef, {'done': true});
+      }
     });
   }
 
-  // Cancels an acceptance
   Future<void> cancelAcceptance(String requestId) async {
-    await _firestore.collection('accepted').doc(requestId).delete();
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw Exception('You must be logged in.');
+    }
+    final requestRef = _firestore.collection('requests').doc(requestId);
+    final acceptanceRef = requestRef.collection('acceptances').doc(currentUser.uid);
+    
+    await _firestore.runTransaction((transaction) async {
+      transaction.delete(acceptanceRef);
+      
+      // ---- MODIFICATION: Decrement the accepted units counter ----
+      transaction.update(requestRef, {
+        'done': false,
+        'acceptedUnits': FieldValue.increment(-1),
+      });
+    });
   }
 
-  // Gets the status of a request to see if it's accepted
-  Stream<DocumentSnapshot> getAcceptanceStatus(String requestId) {
-    return _firestore.collection('accepted').doc(requestId).snapshots();
+  Stream<QuerySnapshot> getAcceptancesStream(String requestId) {
+    return _firestore
+        .collection('requests')
+        .doc(requestId)
+        .collection('acceptances')
+        .snapshots();
   }
   
-  // (The rest of your AuthService methods remain unchanged)
-  // ...
+  Future<bool> isRequestAcceptedByCurrentUser(String requestId) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) return false;
+    final doc = await _firestore
+        .collection('requests')
+        .doc(requestId)
+        .collection('acceptances')
+        .doc(currentUser.uid)
+        .get();
+    return doc.exists;
+  }
+  
   User? getCurrentUser() {
     return _auth.currentUser;
   }
@@ -182,10 +235,11 @@ class AuthService {
         'isCritical': isCritical,
         'notes': notes,
         'createdAt': FieldValue.serverTimestamp(),
+        'done': false,
+        'acceptedUnits': 0, // ---- MODIFICATION: Initialize the counter ----
       });
     } catch (e) {
       throw Exception('Error creating request: $e');
     }
   }
 }
-

@@ -29,18 +29,36 @@ class DetailsPage extends StatefulWidget {
 
 class _DetailsPageState extends State<DetailsPage> {
   final AuthService _authService = AuthService();
-  final MapController _mapController = MapController();
+  final PageController _pageController = PageController();
 
   bool _isAcceptedByMe = false;
   bool _isProcessing = false;
-  List<LatLng> _routePoints = [];
 
   @override
-  Widget build(BuildContext context) {
-    return widget.isMine ? _buildRequesterView() : _buildDonorView();
+  void initState() {
+    super.initState();
+    if (!widget.isMine) {
+      _checkIfAcceptedByMe();
+    }
   }
 
-  // --- Fetch shortest route from OSRM ---
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _checkIfAcceptedByMe() async {
+    setState(() => _isProcessing = true);
+    final accepted = await _authService.isRequestAcceptedByCurrentUser(widget.requestData['id']);
+    if (mounted) {
+      setState(() {
+        _isAcceptedByMe = accepted;
+        _isProcessing = false;
+      });
+    }
+  }
+
   Future<List<LatLng>> _getRoute(LatLng start, LatLng end) async {
     final url =
         'https://router.project-osrm.org/route/v1/driving/${start.longitude},${start.latitude};${end.longitude},${end.latitude}?overview=full&geometries=geojson';
@@ -62,7 +80,11 @@ class _DetailsPageState extends State<DetailsPage> {
     return [];
   }
 
-  // --- VIEW FOR A POTENTIAL DONOR ---
+  @override
+  Widget build(BuildContext context) {
+    return widget.isMine ? _buildRequesterView() : _buildDonorView();
+  }
+
   Widget _buildDonorView() {
     final s = S.of(context);
     final colors = context.appColors;
@@ -92,58 +114,11 @@ class _DetailsPageState extends State<DetailsPage> {
               padding: EdgeInsets.symmetric(horizontal: s.wp(0.05)),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(s.rad(0.04)),
-                child: FutureBuilder<List<LatLng>>(
-                  future: _getRoute(donorPosition, requesterPosition),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-                      _routePoints = snapshot.data!;
-                    }
-                    return FlutterMap(
-                      mapController: _mapController,
-                      options: MapOptions(
-                        initialCenter: requesterPosition,
-                        initialZoom: 14.0,
-                      ),
-                      children: [
-                        TileLayer(
-                          urlTemplate:
-                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                          userAgentPackageName: 'com.nirvana.redhope',
-                        ),
-                        if (_routePoints.isNotEmpty)
-                          PolylineLayer(
-                            polylines: [
-                              Polyline(
-                                points: _routePoints,
-                                strokeWidth: 4.0,
-                                color: Colors.black, // black polyline
-                              ),
-                            ],
-                          ),
-                        MarkerLayer(
-                          markers: [
-                            Marker(
-                              width: 80.0,
-                              height: 80.0,
-                              point: requesterPosition,
-                              child: Icon(Icons.location_on,
-                                  color: colors.primary, size: 40),
-                            ),
-                            Marker(
-                              width: 80.0,
-                              height: 80.0,
-                              point: donorPosition,
-                              child: Icon(Icons.circle,
-                                  color: Colors.black, size: 20),
-                            ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
+                child: _buildMapWithRoute(
+                    start: donorPosition,
+                    end: requesterPosition,
+                    startIcon: Icons.circle,
+                    startIconColor: Colors.black,
                 ),
               ),
             ),
@@ -154,7 +129,6 @@ class _DetailsPageState extends State<DetailsPage> {
     );
   }
 
-  // --- VIEW FOR REQUEST CREATOR ---
   Widget _buildRequesterView() {
     return Scaffold(
       backgroundColor: context.appColors.bg,
@@ -166,36 +140,35 @@ class _DetailsPageState extends State<DetailsPage> {
         elevation: 0,
         iconTheme: IconThemeData(color: context.appColors.icon),
       ),
-      body: StreamBuilder<DocumentSnapshot>(
-        stream: _authService.getAcceptanceStatus(widget.requestData['id']),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: _authService.getAcceptancesStream(widget.requestData['id']),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (!snapshot.hasData || !snapshot.data!.exists) {
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
             return _buildPendingView(S.of(context), context.appColors);
           }
 
-          final acceptanceData =
-              snapshot.data!.data() as Map<String, dynamic>;
+          final donors = snapshot.data!.docs;
           return _buildAcceptedView(
-              S.of(context), context.appColors, acceptanceData);
+              S.of(context), context.appColors, donors);
         },
       ),
     );
   }
 
-  // --- HELPER WIDGETS ---
   Widget _buildDetailsSection(S s, AppPalette colors, DateTime requiredDate) {
     return Padding(
       padding: EdgeInsets.all(s.pad(0.03)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${widget.requestData['units']} (${widget.requestData['bloodType']})',
+          Text('${widget.requestData['units']} of ${widget.requestData['bloodGroup']} (${widget.requestData['bloodType']})',
               style: TextStyle(
                   fontFamily: 'SGR',
                   fontSize: s.sp(0.025),
+                  fontWeight: FontWeight.bold,
                   color: colors.text)),
           SizedBox(height: s.hp(0.01)),
           Text(
@@ -238,7 +211,7 @@ class _DetailsPageState extends State<DetailsPage> {
         ),
         child: _isProcessing
             ? const CircularProgressIndicator(color: Colors.white)
-            : Text(_isAcceptedByMe ? 'Cancel' : 'Accept',
+            : Text(_isAcceptedByMe ? 'Cancel Acceptance' : 'Accept (1 Unit)',
                 style: TextStyle(
                     fontFamily: 'SGR',
                     fontSize: s.sp(0.025),
@@ -267,14 +240,14 @@ class _DetailsPageState extends State<DetailsPage> {
                   initialZoom: 14.0,
                 ),
                 children: [
-                  TileLayer(
+                   TileLayer(
                     urlTemplate:
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.nirvana.redhope',
                   ),
                   MarkerLayer(
                     markers: [
-                      Marker(
+                       Marker(
                         point: requesterPosition,
                         child: Icon(Icons.location_on,
                             color: colors.primary, size: 40),
@@ -293,7 +266,7 @@ class _DetailsPageState extends State<DetailsPage> {
           decoration: BoxDecoration(
               color: Colors.blueGrey.withOpacity(0.1),
               borderRadius: BorderRadius.circular(s.rad(0.03))),
-          child: Text("Request Pending",
+          child: Text("Waiting for Donors...",
               textAlign: TextAlign.center,
               style: TextStyle(
                   fontFamily: 'SGR',
@@ -304,83 +277,65 @@ class _DetailsPageState extends State<DetailsPage> {
       ],
     );
   }
-
-  Widget _buildAcceptedView(
-      S s, AppPalette colors, Map<String, dynamic> acceptanceData) {
-    final requiredDate =
-        (widget.requestData['requiredDate'] as Timestamp).toDate();
-    final donorLat = acceptanceData['donorLatitude'];
-    final donorLng = acceptanceData['donorLongitude'];
-    final reqLat = widget.requestData['latitude'];
-    final reqLng = widget.requestData['longitude'];
-
-    double distanceInKm = 0;
-    if (donorLat != null &&
-        donorLng != null &&
-        reqLat != null &&
-        reqLng != null) {
-      distanceInKm = (Geolocator.distanceBetween(
-                  donorLat, donorLng, reqLat, reqLng) /
-              1000) *
-          1.206;
-    }
+  
+  Widget _buildAcceptedView(S s, AppPalette colors, List<QueryDocumentSnapshot> donors) {
+    final requiredDate = (widget.requestData['requiredDate'] as Timestamp).toDate();
+    
+    final displayDonors = donors.take(5).toList();
 
     return Column(
       children: [
         _buildDetailsSection(s, colors, requiredDate),
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: s.hp(0.01)),
+          child: Text(
+            "${donors.length} / ${widget.requestData['units'].split(' ')[0]} units confirmed",
+             style: TextStyle(
+                  fontFamily: 'SGR',
+                  fontSize: s.sp(0.025),
+                  color: Colors.green.shade800,
+                  fontWeight: FontWeight.bold)),
+        ),
+        Expanded(
+          child: PageView.builder(
+            controller: _pageController,
+            itemCount: displayDonors.length,
+            itemBuilder: (context, index) {
+              final donorData = displayDonors[index].data() as Map<String, dynamic>;
+              return _buildDonorInfoCard(s, colors, donorData);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+  
+  Widget _buildDonorInfoCard(S s, AppPalette colors, Map<String, dynamic> donorData) {
+    final donorLat = donorData['donorLatitude'];
+    final donorLng = donorData['donorLongitude'];
+    final reqLat = widget.requestData['latitude'];
+    final reqLng = widget.requestData['longitude'];
+
+    final donorPosition = LatLng(donorLat, donorLng);
+    final requesterPosition = LatLng(reqLat, reqLng);
+
+    double distanceInKm = 0;
+    if (donorLat != null && donorLng != null && reqLat != null && reqLng != null) {
+      distanceInKm = (Geolocator.distanceBetween(donorLat, donorLng, reqLat, reqLng) / 1000) * 1.206;
+    }
+
+    return Column(
+      children: [
         Expanded(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: s.wp(0.05)),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(s.rad(0.04)),
-              child: FutureBuilder<List<LatLng>>(
-                future: _getRoute(
-                    LatLng(donorLat, donorLng), LatLng(reqLat, reqLng)),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-                    _routePoints = snapshot.data!;
-                  }
-                  return FlutterMap(
-                    options: MapOptions(
-                      initialCenter: LatLng(reqLat, reqLng),
-                      initialZoom: 14.0,
-                    ),
-                    children: [
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.nirvana.redhope',
-                      ),
-                      if (_routePoints.isNotEmpty)
-                        PolylineLayer(
-                          polylines: [
-                            Polyline(
-                              points: _routePoints,
-                              strokeWidth: 4.0,
-                              color: Colors.black, // black polyline
-                            ),
-                          ],
-                        ),
-                      MarkerLayer(
-                        markers: [
-                          Marker(
-                            point: LatLng(reqLat, reqLng),
-                            child: Icon(Icons.location_on,
-                                color: colors.primary, size: 40),
-                          ),
-                          Marker(
-                            point: LatLng(donorLat, donorLng),
-                            child:
-                                Icon(Icons.circle, color: Colors.black, size: 20),
-                          ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
+              child: _buildMapWithRoute(
+                start: donorPosition,
+                end: requesterPosition,
+                startIcon: Icons.circle,
+                startIconColor: Colors.black,
               ),
             ),
           ),
@@ -389,30 +344,27 @@ class _DetailsPageState extends State<DetailsPage> {
           padding: EdgeInsets.all(s.pad(0.03)),
           margin: EdgeInsets.all(s.pad(0.03)),
           decoration: BoxDecoration(
-              color: Colors.green.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(s.rad(0.03))),
+            color: colors.off,
+            borderRadius: BorderRadius.circular(s.rad(0.03)),
+          ),
           child: Column(
             children: [
-              Text("Accepted!",
-                  style: TextStyle(
-                      fontFamily: 'SGR',
-                      fontSize: s.sp(0.03),
-                      color: Colors.green.shade800,
-                      fontWeight: FontWeight.bold)),
-              SizedBox(height: s.hp(0.01)),
-              Text(acceptanceData['donorName'] ?? 'Donor',
+              Text(donorData['donorName'] ?? 'Donor',
                   style: TextStyle(
                       fontFamily: 'SGR',
                       fontSize: s.sp(0.025),
-                      color: colors.text)),
+                      color: colors.text,
+                      fontWeight: FontWeight.bold,
+                  )),
               Text('${distanceInKm.toStringAsFixed(1)} km away',
                   style: TextStyle(
                       fontFamily: 'SGR',
                       fontSize: s.sp(0.02),
                       color: colors.textMuted)),
               SizedBox(height: s.hp(0.02)),
-              ElevatedButton(
-                onPressed: () => _makePhoneCall(acceptanceData['donorPhone']),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.call_outlined),
+                onPressed: () => _makePhoneCall(donorData['donorPhone']),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.black,
                   foregroundColor: Colors.white,
@@ -420,7 +372,7 @@ class _DetailsPageState extends State<DetailsPage> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(s.rad(0.03))),
                 ),
-                child: Text('Call',
+                label: Text('Call ${donorData['donorName'] ?? 'Donor'}',
                     style: TextStyle(
                         fontFamily: 'SGR',
                         fontSize: s.sp(0.025),
@@ -432,8 +384,63 @@ class _DetailsPageState extends State<DetailsPage> {
       ],
     );
   }
+  
+  Widget _buildMapWithRoute({
+    required LatLng start,
+    required LatLng end,
+    required IconData startIcon,
+    required Color startIconColor,
+  }) {
+    return FutureBuilder<List<LatLng>>(
+      future: _getRoute(start, end),
+      builder: (context, snapshot) {
+        List<LatLng> routePoints = [];
+        if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+          routePoints = snapshot.data!;
+        }
+        return FlutterMap(
+          options: MapOptions(
+            initialCameraFit: CameraFit.bounds(
+              bounds: LatLngBounds.fromPoints([start, end]),
+              padding: const EdgeInsets.all(50.0),
+            ),
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.nirvana.redhope',
+            ),
+            if (routePoints.isNotEmpty)
+              PolylineLayer(
+                polylines: [
+                  Polyline(
+                    points: routePoints,
+                    strokeWidth: 4.0,
+                    // ---- DESIGN CHANGE: Black direction line ----
+                    color: Colors.black, // Changed from Colors.blueAccent
+                  ),
+                ],
+              ),
+            MarkerLayer(
+              markers: [
+                Marker(
+                  width: 80.0, height: 80.0,
+                  point: end,
+                  child: Icon(Icons.location_on, color: Theme.of(context).primaryColor, size: 40),
+                ),
+                Marker(
+                  width: 80.0, height: 80.0,
+                  point: start,
+                  child: Icon(startIcon, color: startIconColor, size: 20),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
 
-  // --- LOGIC METHODS ---
   void _toggleAcceptance() async {
     setState(() => _isProcessing = true);
     try {
@@ -443,41 +450,42 @@ class _DetailsPageState extends State<DetailsPage> {
         await _authService.acceptRequest(
             widget.requestData, widget.currentUserPosition);
       }
-      setState(() => _isAcceptedByMe = !_isAcceptedByMe);
+      if (mounted) {
+         setState(() => _isAcceptedByMe = !_isAcceptedByMe);
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $e')));
+            .showSnackBar(SnackBar(content: Text('Error: ${e.toString().replaceFirst("Exception: ", "")}'), backgroundColor: Colors.red,));
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
   }
 
- Future<void> _makePhoneCall(String? phoneNumber) async {
-  if (phoneNumber == null || phoneNumber.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Contact number is not available.')),
-    );
-    return;
-  }
-
-  final Uri launchUri = Uri(
-    scheme: 'tel',
-    path: phoneNumber,
-  );
-
-  try {
-    if (!await launchUrl(launchUri, mode: LaunchMode.externalApplication)) {
+  Future<void> _makePhoneCall(String? phoneNumber) async {
+    if (phoneNumber == null || phoneNumber.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not launch call to $phoneNumber')),
+        const SnackBar(content: Text('Contact number is not available.')),
+      );
+      return;
+    }
+
+    final Uri launchUri = Uri(
+      scheme: 'tel',
+      path: phoneNumber,
+    );
+
+    try {
+      if (!await launchUrl(launchUri, mode: LaunchMode.externalApplication)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not launch call to $phoneNumber')),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error launching call: $e')),
       );
     }
-  } catch (e) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Error launching call: $e')),
-    );
   }
-}
-
 }

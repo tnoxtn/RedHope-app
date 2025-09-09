@@ -315,7 +315,7 @@ class _RequestPageState extends State<RequestPage> {
             Text(
               text,
               style: TextStyle(
-                color: text.contains('Select') ? colors.textMuted : colors.text,
+                color: text.contains('Select') || text.contains('Required') ? colors.textMuted : colors.text,
                 fontSize: s.sp(0.022),
                 fontFamily: "SGR",
               ),

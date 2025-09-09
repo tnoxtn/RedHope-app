@@ -47,6 +47,7 @@ class _DonatePageState extends State<DonatePage>
   }
 
   Future<void> _initializePage() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -97,7 +98,7 @@ class _DonatePageState extends State<DonatePage>
     if (_currentPosition == null) return;
 
     final requests = await _authService.getAllBloodRequests();
-    final currentUser = await _authService.getCurrentUser();
+    final currentUser = _authService.getCurrentUser();
     _currentUid = currentUser?.uid;
 
     List<Map<String, dynamic>> processed = requests.map((request) {
@@ -129,20 +130,18 @@ class _DonatePageState extends State<DonatePage>
       };
     }).toList();
 
-    // Filter: within 20 km OR request belongs to me
     processed = processed.where((r) {
       final d = r['distanceInKm'] as double?;
       final isMine = r['isMine'] ?? false;
       return isMine || (d != null && d != double.infinity && d <= 20.0);
     }).toList();
 
-    // Sort: critical first, then nearest distance
     processed.sort((a, b) {
       final bool aCritical = a['isCritical'] ?? false;
       final bool bCritical = b['isCritical'] ?? false;
 
       if (aCritical != bCritical) {
-        return bCritical ? 1 : -1; // critical → top
+        return bCritical ? 1 : -1;
       }
 
       final double aDist = a['distanceInKm'] ?? double.infinity;
@@ -202,10 +201,8 @@ class _DonatePageState extends State<DonatePage>
     List<Map<String, dynamic>> list = _filteredRequests;
 
     if (mode == "donate") {
-      // Exclude my requests in Donate tab
       list = list.where((r) => r['isMine'] != true).toList();
     } else if (mode == "check") {
-      // Show only my requests
       list = list.where((r) => r['isMine'] == true).toList();
     }
 
@@ -234,27 +231,30 @@ class _DonatePageState extends State<DonatePage>
                       ? Center(
                           child: Text(
                             mode == "check"
-                                ? 'You have not created any requests.'
+                                ? 'You have not created any active requests.'
                                 : 'No requests found within 20 km.',
                             style: TextStyle(
                                 fontFamily: 'SGR', color: colors.textMuted),
                           ),
                         )
-                      : ListView.builder(
-                          padding:
-                              EdgeInsets.symmetric(horizontal: s.wp(0.05)),
-                          itemCount: list.length,
-                          itemBuilder: (context, index) {
-                            final request = list[index];
-                            return _buildRequestCard(request, s, colors);
-                          },
+                      : RefreshIndicator(
+                          onRefresh: _initializePage,
+                          child: ListView.builder(
+                            padding:
+                                EdgeInsets.symmetric(horizontal: s.wp(0.05)),
+                            itemCount: list.length,
+                            itemBuilder: (context, index) {
+                              final request = list[index];
+                              return _buildRequestCard(request, s, colors);
+                            },
+                          ),
                         ),
         ),
         Padding(
           padding: const EdgeInsets.all(12.0),
           child: Text(
             _currentPosition != null
-                ? "📍 Lat: ${_currentPosition!.latitude}, Lng: ${_currentPosition!.longitude}"
+                ? "📍 Lat: ${_currentPosition!.latitude.toStringAsFixed(3)}, Lng: ${_currentPosition!.longitude.toStringAsFixed(3)}"
                 : "Location not available",
             style: TextStyle(
               fontFamily: "SGR",
@@ -267,11 +267,17 @@ class _DonatePageState extends State<DonatePage>
     );
   }
 
+  // ---- WIDGET MODIFIED to show progress ----
   Widget _buildRequestCard(
       Map<String, dynamic> request, S s, AppPalette colors) {
     final bool isCritical = request['isCritical'] ?? false;
     final requiredDate = (request['requiredDate'] as Timestamp).toDate();
     final bool isMine = request['isMine'] ?? false;
+
+    // ---- NEW LOGIC: Get accepted vs total units ----
+    final int acceptedUnits = request['acceptedUnits'] ?? 0;
+    final String totalUnitsText = request['units'] ?? '0 Units';
+    final String progressText = '$acceptedUnits / $totalUnitsText';
 
     String distanceText = 'Location unavailable';
     final distanceInKm = request['distanceInKm'] as double?;
@@ -287,7 +293,7 @@ class _DonatePageState extends State<DonatePage>
     }
 
     return GestureDetector(
-      onTap: () {
+      onTap: () async {
         pushScreen(
           context,
           DetailsPage(
@@ -296,12 +302,13 @@ class _DonatePageState extends State<DonatePage>
             isMine: isMine,
           ),
         );
+        _initializePage();
       },
       child: Container(
         margin: EdgeInsets.only(bottom: s.hp(0.02)),
         padding: EdgeInsets.all(s.pad(0.025)),
         decoration: BoxDecoration(
-          color: isCritical ? colors.textFieldBG : colors.off,
+          color: isCritical ? colors.textFieldBG.withOpacity(0.5) : colors.off,
           borderRadius: BorderRadius.circular(s.rad(0.04)),
         ),
         child: Row(
@@ -320,12 +327,14 @@ class _DonatePageState extends State<DonatePage>
                     ),
                   ),
                   SizedBox(height: s.hp(0.003)),
+                  // ---- MODIFIED TEXT: Display progress ----
                   Text(
-                    '${request['units']} (${request['bloodType']})',
+                    '$progressText of ${request['bloodGroup']} (${request['bloodType']})',
                     style: TextStyle(
                       fontFamily: 'SGR',
                       fontSize: s.sp(0.023),
                       color: colors.text,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   SizedBox(height: s.hp(0.008)),
