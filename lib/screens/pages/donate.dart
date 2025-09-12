@@ -8,6 +8,7 @@ import 'package:redhope/screens/pages/details.dart';
 import 'package:redhope/services/auth_service.dart';
 import 'package:redhope/tools/nav_helper.dart';
 
+// ---------------- MAIN SCREEN ----------------
 class DonatePage extends StatefulWidget {
   const DonatePage({super.key});
 
@@ -17,48 +18,56 @@ class DonatePage extends StatefulWidget {
 
 class _DonatePageState extends State<DonatePage>
     with SingleTickerProviderStateMixin {
+  // --- Services ---
   final AuthService _authService = AuthService();
 
-  List<Map<String, dynamic>> _allRequests = [];
-  List<Map<String, dynamic>> _filteredRequests = [];
+  // --- Data storage ---
+  List<Map<String, dynamic>> _allRequests = [];           // all requests from Firestore
+  List<Map<String, dynamic>> _filteredRequests = [];      // filtered/sorted requests
 
-  Position? _currentPosition;
-  String? _currentUid;
+  // --- Location & User ---
+  Position? _currentPosition;                             // user’s current GPS
+  String? _currentUid;                                    // current user ID
 
-  late TabController _tabController;
+  // --- UI controls ---
+  late TabController _tabController;                      // controls tabs: Donate / Check     
+  // late means the variable will be initialized later, not immediately at declaration., Also TabController requires vsync
 
+  // --- Loading/Error flags ---
   bool _isLoading = true;
   String? _errorMessage;
 
-  // Correction factor to adjust distance
+  // Correction factor to make distance calculation more accurate
   final double _distanceCorrectionFactor = 1.206;
 
+  // --- Lifecycle methods ---
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);    // 2 tabs
     _initializePage();
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController.dispose();                                  // clean up controller
     super.dispose();
   }
 
+  // ---------------- INITIALIZE PAGE ----------------
   Future<void> _initializePage() async {
-    if (!mounted) return;
+    if (!mounted) return;                              // check widget still active
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
-      await _getCurrentLocation();
+      await _getCurrentLocation();                     // step 1: get GPS
       if (_currentPosition != null) {
-        await _fetchBloodRequests();
+        await _fetchBloodRequests();                   // step 2: fetch & process data
       }
-    } catch (e) {
+    } catch (e) {                                      // Handle error
       if (mounted) {
         setState(() {
           _errorMessage = e.toString().replaceFirst("Exception: ", "");
@@ -68,12 +77,15 @@ class _DonatePageState extends State<DonatePage>
     }
   }
 
+  // ---------------- GET CURRENT LOCATION ----------------
   Future<void> _getCurrentLocation() async {
+    // 1. Check if location services are enabled
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       throw Exception('Location services are disabled. Please enable them.');
     }
 
+    // 2. Check permission
     LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
@@ -86,6 +98,7 @@ class _DonatePageState extends State<DonatePage>
       throw Exception('Location permissions are permanently denied.');
     }
 
+    // 3. Get current position
     final position = await Geolocator.getCurrentPosition();
     if (mounted) {
       setState(() {
@@ -94,13 +107,16 @@ class _DonatePageState extends State<DonatePage>
     }
   }
 
+  // ---------------- FETCH BLOOD REQUESTS ----------------
   Future<void> _fetchBloodRequests() async {
     if (_currentPosition == null) return;
 
+    // 1. Get requests + current user
     final requests = await _authService.getAllBloodRequests();
     final currentUser = _authService.getCurrentUser();
     _currentUid = currentUser?.uid;
 
+    // 2. Process each request
     List<Map<String, dynamic>> processed = requests.map((request) {
       if (request['latitude'] == null || request['longitude'] == null) {
         return {
@@ -110,6 +126,7 @@ class _DonatePageState extends State<DonatePage>
         };
       }
 
+      // Calculate distance
       final requestLat = (request['latitude'] as num).toDouble();
       final requestLng = (request['longitude'] as num).toDouble();
 
@@ -130,12 +147,14 @@ class _DonatePageState extends State<DonatePage>
       };
     }).toList();
 
+    // 3. Filter requests (mine OR within 20 km)
     processed = processed.where((r) {
       final d = r['distanceInKm'] as double?;
       final isMine = r['isMine'] ?? false;
       return isMine || (d != null && d != double.infinity && d <= 20.0);
     }).toList();
 
+    // 4. Sort requests → Critical first → Then nearest
     processed.sort((a, b) {
       final bool aCritical = a['isCritical'] ?? false;
       final bool bCritical = b['isCritical'] ?? false;
@@ -149,7 +168,8 @@ class _DonatePageState extends State<DonatePage>
       return aDist.compareTo(bDist);
     });
 
-    if (mounted) {
+    // 5. Save in state
+    if (mounted) {  // if (mounted) checks if the widget is still alive before updating state.
       setState(() {
         _allRequests = requests;
         _filteredRequests = processed;
@@ -158,10 +178,11 @@ class _DonatePageState extends State<DonatePage>
     }
   }
 
+  // ---------------- BUILD MAIN UI ----------------
   @override
   Widget build(BuildContext context) {
-    final s = S.of(context);
-    final colors = context.appColors;
+    final s = S.of(context);                  // custom size helper
+    final colors = context.appColors;         // custom theme
 
     return Scaffold(
       backgroundColor: colors.bg,
@@ -197,9 +218,11 @@ class _DonatePageState extends State<DonatePage>
     );
   }
 
+  // ---------------- BUILD REQUEST LIST ----------------
   Widget _buildRequestList(S s, AppPalette colors, {required String mode}) {
     List<Map<String, dynamic>> list = _filteredRequests;
 
+    // Filter by mode
     if (mode == "donate") {
       list = list.where((r) => r['isMine'] != true).toList();
     } else if (mode == "check") {
@@ -211,7 +234,9 @@ class _DonatePageState extends State<DonatePage>
         SizedBox(height: s.h * 0.022),
         Expanded(
           child: _isLoading
+          // Case 1: Loading spinner
               ? Center(child: CircularProgressIndicator(color: colors.primary))
+          // Case 2: Error message
               : _errorMessage != null
                   ? Center(
                       child: Padding(
@@ -227,6 +252,7 @@ class _DonatePageState extends State<DonatePage>
                         ),
                       ),
                     )
+          // Case 3: Empty list
                   : list.isEmpty
                       ? Center(
                           child: Text(
@@ -237,8 +263,9 @@ class _DonatePageState extends State<DonatePage>
                                 fontFamily: 'SGR', color: colors.textMuted),
                           ),
                         )
+          // Case 4: Show request list
                       : RefreshIndicator(
-                          onRefresh: _initializePage,
+                          onRefresh: _initializePage,   // pull to refresh
                           child: ListView.builder(
                             padding:
                                 EdgeInsets.symmetric(horizontal: s.wp(0.05)),
@@ -250,6 +277,8 @@ class _DonatePageState extends State<DonatePage>
                           ),
                         ),
         ),
+
+        // Show current location coordinates
         Padding(
           padding: const EdgeInsets.all(12.0),
           child: Text(
@@ -267,21 +296,36 @@ class _DonatePageState extends State<DonatePage>
     );
   }
 
-  // ---- WIDGET MODIFIED to show progress ----
+  // ---------------- REQUEST CARD WIDGET ----------------
   Widget _buildRequestCard(
       Map<String, dynamic> request, S s, AppPalette colors) {
+    // Check if the request is marked as critical (urgent case)
     final bool isCritical = request['isCritical'] ?? false;
+
+    // Convert Firestore Timestamp into a normal DateTime
     final requiredDate = (request['requiredDate'] as Timestamp).toDate();
+
+    // Flag to check if this request was created by the current user
     final bool isMine = request['isMine'] ?? false;
 
-    // ---- NEW LOGIC: Get accepted vs total units ----
+    // ---- Donation Progress ----
+    // Number of units already accepted (confirmed donors)
     final int acceptedUnits = request['acceptedUnits'] ?? 0;
+
+    // Total units required (string stored in Firestore, e.g., "2 Units")
     final String totalUnitsText = request['units'] ?? '0 Units';
+
+    // Build a progress text like "1 / 3 Units"
     final String progressText = '$acceptedUnits / $totalUnitsText';
 
+    // ---- Distance Text ----
+    // Default if location not available
     String distanceText = 'Location unavailable';
+
+    // Distance from current user in km (calculated earlier)
     final distanceInKm = request['distanceInKm'] as double?;
 
+    // If distance is valid, build a human-readable text
     if (distanceInKm != null && distanceInKm != double.infinity) {
       if (distanceInKm < 0.1) {
         distanceText = 'Very close by';
@@ -302,7 +346,7 @@ class _DonatePageState extends State<DonatePage>
             isMine: isMine,
           ),
         );
-        _initializePage();
+        _initializePage();  // refresh after returning
       },
       child: Container(
         margin: EdgeInsets.only(bottom: s.hp(0.02)),

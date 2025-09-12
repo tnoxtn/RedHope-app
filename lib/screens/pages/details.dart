@@ -1,20 +1,20 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:http/http.dart' as http;
-import 'package:intl/intl.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:flutter_map/flutter_map.dart';  // flutter_map package (a Leaflet-like map widget for Flutter).
+import 'package:geolocator/geolocator.dart';  // Geolocation utilities (e.g., Position, Geolocator.distanceBetween).
+import 'package:http/http.dart' as http;  //  http client for making HTTP requests (used for routing/OSRM call).
+import 'package:intl/intl.dart';       // Internationalization utilities — used here to format dates.
+import 'package:latlong2/latlong.dart';   // LatLng type used by flutter_map.
 import 'package:redhope/core/size.dart';
 import 'package:redhope/core/theme.dart';
 import 'package:redhope/services/auth_service.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:url_launcher/url_launcher.dart';  // Launching phone calls (tel:) and other external URIs.
 
 class DetailsPage extends StatefulWidget {
-  final Map<String, dynamic> requestData;
-  final Position currentUserPosition;
-  final bool isMine;
+  final Map<String, dynamic> requestData;         // Blood request info from Firestore
+  final Position currentUserPosition;             // Current GPS of user
+  final bool isMine;                              // If request belongs to me
 
   const DetailsPage({
     super.key,
@@ -28,11 +28,11 @@ class DetailsPage extends StatefulWidget {
 }
 
 class _DetailsPageState extends State<DetailsPage> {
-  final AuthService _authService = AuthService();
-  final PageController _pageController = PageController();
+  final AuthService _authService = AuthService();                 // Handles Firebase auth & acceptances
+  final PageController _pageController = PageController();        // For donor list paging
 
-  bool _isAcceptedByMe = false;
-  bool _isProcessing = false;
+  bool _isAcceptedByMe = false;                                   // Did I accept this request?
+  bool _isProcessing = false;                                     // Show loading when API is being called
 
   @override
   void initState() {
@@ -59,7 +59,9 @@ class _DetailsPageState extends State<DetailsPage> {
     }
   }
 
+// _getRoute (OSRM), Builds an OSRM HTTP GET URL. OSRM expects longitude,latitude pairs
   Future<List<LatLng>> _getRoute(LatLng start, LatLng end) async {
+    // OSRM API endpoint with start/end coordinates
     final url =
         'https://router.project-osrm.org/route/v1/driving/${start.longitude},${start.latitude};${end.longitude},${end.latitude}?overview=full&geometries=geojson';
 
@@ -70,6 +72,7 @@ class _DetailsPageState extends State<DetailsPage> {
         if (data['routes'] != null &&
             data['routes'].isNotEmpty &&
             data['routes'][0]['geometry'] != null) {
+           // Extract route geometry → convert [lon,lat] → LatLng(lat, lon)
           final coords = data['routes'][0]['geometry']['coordinates'] as List;
           return coords.map((c) => LatLng(c[1], c[0])).toList();
         }
@@ -240,6 +243,7 @@ class _DetailsPageState extends State<DetailsPage> {
                   initialZoom: 14.0,
                 ),
                 children: [
+                  // OSM (Map Rendering), This uses OpenStreetMap tiles to render the background map
                    TileLayer(
                     urlTemplate:
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -248,7 +252,7 @@ class _DetailsPageState extends State<DetailsPage> {
                   MarkerLayer(
                     markers: [
                        Marker(
-                        point: requesterPosition,
+                        point: requesterPosition,    // From OSRM API
                         child: Icon(Icons.location_on,
                             color: colors.primary, size: 40),
                       ),
@@ -311,16 +315,22 @@ class _DetailsPageState extends State<DetailsPage> {
   }
   
   Widget _buildDonorInfoCard(S s, AppPalette colors, Map<String, dynamic> donorData) {
+    // --- Step 1: Extract donor’s latitude & longitude from Firestore document
     final donorLat = donorData['donorLatitude'];
     final donorLng = donorData['donorLongitude'];
+    // --- Step 2: Extract requester’s latitude & longitude from request data
     final reqLat = widget.requestData['latitude'];
     final reqLng = widget.requestData['longitude'];
-
+    // --- Step 3: Convert raw numbers into LatLng objects (for maps)
     final donorPosition = LatLng(donorLat, donorLng);
     final requesterPosition = LatLng(reqLat, reqLng);
-
+    // --- Step 4: Initialize distance
     double distanceInKm = 0;
+    // --- Step 5: If both donor & requester have valid coordinates
     if (donorLat != null && donorLng != null && reqLat != null && reqLng != null) {
+      // Geolocator.distanceBetween > gives distance in METERS
+      // Divide by 1000 > convert to kilometers
+      // Multiply by 1.206 > applying an extra scaling factor
       distanceInKm = (Geolocator.distanceBetween(donorLat, donorLng, reqLat, reqLng) / 1000) * 1.206;
     }
 
@@ -392,42 +402,53 @@ class _DetailsPageState extends State<DetailsPage> {
     required Color startIconColor,
   }) {
     return FutureBuilder<List<LatLng>>(
+      // --- Step 1: Call the OSRM API to get the driving route
       future: _getRoute(start, end),
+
+      // --- Step 2: Build UI depending on API result
       builder: (context, snapshot) {
         List<LatLng> routePoints = [];
+        // If API returned route data → assign it
         if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+          // While route is loading, show a spinner
           routePoints = snapshot.data!;
         }
+        // --- Step 3: Map widget
         return FlutterMap(
           options: MapOptions(
+            // Instead of fixed zoom, we fit the camera so both start & end are visible on screen with some padding.
             initialCameraFit: CameraFit.bounds(
               bounds: LatLngBounds.fromPoints([start, end]),
               padding: const EdgeInsets.all(50.0),
             ),
           ),
           children: [
+            // --- Step 4: Background tiles (OpenStreetMap)
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.nirvana.redhope',
             ),
+            // --- Step 5: Draw the polyline route if available
             if (routePoints.isNotEmpty)
               PolylineLayer(
                 polylines: [
                   Polyline(
-                    points: routePoints,
-                    strokeWidth: 4.0,
-                    // ---- DESIGN CHANGE: Black direction line ----
+                    points: routePoints,   // Path from OSRM API
+                    strokeWidth: 4.0,      // Line thickness
                     color: Colors.black, // Changed from Colors.blueAccent
                   ),
                 ],
               ),
+            // --- Step 6: Add markers for start & end points
             MarkerLayer(
               markers: [
+                // End marker (destination → patient location)
                 Marker(
                   width: 80.0, height: 80.0,
                   point: end,
-                  child: Icon(Icons.location_on, color: Theme.of(context).primaryColor, size: 40),
+                  child: Icon(Icons.location_on, color: Theme.of(context).primaryColor, size: 40), 
                 ),
+                // Start marker (donor/user location, customizable)
                 Marker(
                   width: 80.0, height: 80.0,
                   point: start,

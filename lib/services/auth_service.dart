@@ -127,16 +127,16 @@ Future<List<Map<String, dynamic>>> getHistoryRequests() async {
     final acceptanceRef = requestRef.collection('acceptances').doc(currentUser.uid);
     
     await _firestore.runTransaction((transaction) async {
-      transaction.delete(acceptanceRef);                                // Remove donor from acceptances
+      transaction.delete(acceptanceRef);                                    // Remove donor from acceptances
       
-      transaction.update(requestRef, {                                  // Decrement accepted units & mark not done
+      transaction.update(requestRef, {                                      // Decrement accepted units & mark not done
         'done': false,
         'acceptedUnits': FieldValue.increment(-1),
       });
     });
   }
 
-  Stream<QuerySnapshot> getAcceptancesStream(String requestId) {        // Real-time stream of all donors for a request.
+  Stream<QuerySnapshot> getAcceptancesStream(String requestId) {            // Real-time stream of all donors for a request.
     return _firestore
         .collection('requests')
         .doc(requestId)
@@ -144,7 +144,7 @@ Future<List<Map<String, dynamic>>> getHistoryRequests() async {
         .snapshots();
   }
   
-  Future<bool> isRequestAcceptedByCurrentUser(String requestId) async {  // Returns true if current user has already accepted the request.
+  Future<bool> isRequestAcceptedByCurrentUser(String requestId) async {     // Returns true if current user has already accepted the request.
     final currentUser = _auth.currentUser;
     if (currentUser == null) return false;
     final doc = await _firestore
@@ -178,9 +178,9 @@ Future<List<Map<String, dynamic>>> getHistoryRequests() async {
 
   Future<UserCredential> signInWithGoogle() async {
     try {
-      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();      // Start Google Sign-In flow (opens Google account chooser)
+      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();              // Start Google Sign-In flow (opens Google account chooser)
 
-      if (googleUser == null) {                                                   // If the user cancels sign-in, throw error
+      if (googleUser == null) {                                                           // If the user cancels sign-in, throw error
         throw Exception('Google Sign-In was cancelled.');
       }
       final GoogleSignInAuthentication? googleAuth = await googleUser.authentication;     // Get authentication tokens (accessToken + idToken) from Google
@@ -190,15 +190,15 @@ Future<List<Map<String, dynamic>>> getHistoryRequests() async {
       );
       UserCredential userCredential = await _auth.signInWithCredential(credential);       // Sign in to Firebase with Google credentials
       final isNewUser = userCredential.additionalUserInfo?.isNewUser ?? false;            // Check if this is a new user (first time logging in)
-      if (isNewUser) {                                                // If it's a new user → don't allow direct login
-        await userCredential.user?.delete();                          // Delete the created Firebase user account
-        await GoogleSignIn().signOut();                               // Sign out from Google as well
-        throw Exception('No account found with this email. Please Sign Up first.');  // Force user to sign up first (with email/password or custom flow)
+      if (isNewUser) {                                                                    // If it's a new user → don't allow direct login
+        await userCredential.user?.delete();                                              // Delete the created Firebase user account
+        await GoogleSignIn().signOut();                                                   // Sign out from Google as well
+        throw Exception('No account found with this email. Please Sign Up first.');       // Force user to sign up first (with email/password or custom flow)
       }
-      await _firestore.collection("Users").doc(userCredential.user!.uid).set({       // If user already exists → update "lastLogin" timestamp in Firestore
+      await _firestore.collection("Users").doc(userCredential.user!.uid).set({            // If user already exists → update "lastLogin" timestamp in Firestore
         'lastLogin': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      return userCredential;                                           // Return the signed-in user credentials
+      return userCredential;                                                              // Return the signed-in user credentials
     } on FirebaseAuthException catch (e) {
       throw Exception(e.message);
     } catch (e) {
